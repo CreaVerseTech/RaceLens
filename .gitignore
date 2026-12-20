@@ -1,0 +1,23 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+
+# 工作区与编辑器
+.workbuddy/
+.vscode/
+.idea/
+
+# 运行时生成
+records.csv
+startup.log
+
+# 打包产物与签名私钥
+artifacts/
+packaging/*.pfx
+
+# 本地测试样张与截图，体积大，不入库
+example/
+check/

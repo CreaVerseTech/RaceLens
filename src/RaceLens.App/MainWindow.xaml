@@ -1,0 +1,190 @@
+<Window
+    x:Class="RaceLens.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="1" />
+            <RowDefinition Height="64" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏 -->
+        <Grid x:Name="TitleBarDragRegion" Grid.Row="0" Background="Transparent" Padding="16,0,148,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                <TextBlock Text="华容镜" FontSize="13" FontWeight="SemiBold" />
+                <TextBlock Text="RaceLens" FontSize="11" FontFamily="Consolas" Opacity="0.45" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8">
+                <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="#6E6E6E" />
+                <TextBlock x:Name="StatusText" Text="未连接" FontSize="12" Opacity="0.65" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 主体 -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="64*" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="36*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 视频区 -->
+            <Grid Grid.Column="0" Background="#0B0B0C">
+                <!-- 直播画面：内嵌播放页，走手机的视频编码硬件 -->
+                <WebView2 x:Name="WatchView" />
+
+                <!-- 识别预览：正常路径下隐藏，WebView2 初始化失败时回退到这里 -->
+                <Image x:Name="PreviewImage" Stretch="Uniform" Visibility="Collapsed" />
+
+                <Border x:Name="NoSignalPanel" Background="#0B0B0C">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+                        <TextBlock Text="无画面" FontSize="13" HorizontalAlignment="Center" Opacity="0.55" />
+                        <TextBlock x:Name="NoSignalHint" Text="点「连接手机」获取推流地址" FontSize="12" HorizontalAlignment="Center" Opacity="0.35" FontFamily="Consolas" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="TelemetryPanel" Visibility="Collapsed"
+                        VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,10,8"
+                        Padding="8,3" Background="#B0000000">
+                    <TextBlock x:Name="TelemetryText" Text="—" FontFamily="Consolas" FontSize="11" Foreground="#B3FFFFFF" />
+                </Border>
+            </Grid>
+
+            <Rectangle Grid.Column="1" Fill="#1FFFFFFF" />
+
+            <!-- 右侧数据区 -->
+            <Grid Grid.Column="2" Padding="22,14,22,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="1" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="1" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 计时器 -->
+                <StackPanel Grid.Row="0" Spacing="0">
+                    <TextBlock Text="用时" FontSize="11" CharacterSpacing="80" Opacity="0.4" FontFamily="Consolas" />
+                    <TextBlock x:Name="TimerText" Text="00:00.00" FontFamily="Consolas" FontSize="88"
+                               FontWeight="Normal" Margin="0,-12,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,-6,0,0">
+                        <TextBlock x:Name="PhaseText" Text="待机" FontSize="12" Opacity="0.55" />
+                        <TextBlock x:Name="BestText" Text="PB —" FontSize="12" Opacity="0.35" FontFamily="Consolas" />
+                        <TextBlock x:Name="LevelBadge" Text="" FontSize="12" Opacity="0.45" FontFamily="Consolas" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 状态读数 -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="18" Margin="0,12,0,12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="盘面" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock x:Name="BoardText" Text="—" FontSize="12" FontFamily="Consolas" />
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="出口" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock x:Name="ExitText" Text="—" FontSize="12" FontFamily="Consolas" />
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="识别" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock x:Name="VisionText" Text="—" FontSize="12" FontFamily="Consolas" />
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="标定" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock x:Name="CalibText" Text="未标定" FontSize="12" FontFamily="Consolas" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Rectangle Grid.Row="2" Height="1" Fill="#1FFFFFFF" />
+
+                <!-- 题库 -->
+                <Grid Grid.Row="3" Margin="0,10,0,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="题库" FontSize="10" Opacity="0.4" FontFamily="Consolas" VerticalAlignment="Center" />
+                            <TextBlock x:Name="LevelText" Text="—" FontSize="13" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="PrevLevelButton" Content="上一关" Click="OnPrevLevelClick" MinWidth="64" />
+                            <Button x:Name="NextLevelButton" Content="下一关" Click="OnNextLevelClick" MinWidth="64" />
+                            <ToggleSwitch x:Name="LibraryToggle" OnContent="用题库" OffContent="自由摆"
+                                          Toggled="OnLibraryToggled" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border x:Name="LevelPreviewHost" Grid.Row="1" Grid.Column="0"
+                            Width="176" Height="220" Background="#101012"
+                            BorderBrush="#22FFFFFF" BorderThickness="1" Padding="5">
+                        <Grid x:Name="LevelGrid" />
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="14,0,0,0" Spacing="5" VerticalAlignment="Top">
+                        <TextBlock x:Name="LevelHint" Text="点「开始计时」出题，摆好自动开表"
+                                   FontSize="12" Opacity="0.5" TextWrapping="Wrap" />
+                        <TextBlock x:Name="LevelProgress" Text="" FontSize="11" Opacity="0.35"
+                                   FontFamily="Consolas" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+
+                <Rectangle Grid.Row="4" Height="1" Fill="#1FFFFFFF" />
+
+                <!-- 记录 -->
+                <Grid Grid.Row="5" Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="86" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="#" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock Grid.Column="1" Text="成绩" FontSize="10" Opacity="0.4" FontFamily="Consolas" />
+                        <TextBlock Grid.Column="2" Text="时刻" FontSize="10" Opacity="0.4" FontFamily="Consolas" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
+                        <StackPanel x:Name="RecordHost" Spacing="1" />
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Rectangle Grid.Row="2" Height="1" Fill="#1FFFFFFF" />
+
+        <!-- 工具条 -->
+        <Grid Grid.Row="3" Padding="16,0,16,0">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="ConnectButton" Content="连接手机" Click="OnConnectClick" MinWidth="92" />
+                <Button x:Name="StartButton" Content="开始计时" Click="OnStartClick" MinWidth="92"
+                        Background="#2A6FD6" Foreground="White" BorderBrush="#2A6FD6" />
+                <Button x:Name="PauseButton" Content="暂停" Click="OnPauseClick" MinWidth="72" IsEnabled="False" />
+                <Button x:Name="EndButton" Content="结束本关" Click="OnEndClick" MinWidth="88" IsEnabled="False" />
+                <Button x:Name="ResetButton" Content="重置" Click="OnResetClick" MinWidth="72" />
+                <Button x:Name="CalibrateButton" Content="标定空盘" Click="OnCalibrateClick" MinWidth="88" />
+                <Button x:Name="ExportButton" Content="导出记录" Click="OnExportClick" MinWidth="88" />
+                <Button x:Name="AboutButton" Content="关于" Click="OnAboutClick" MinWidth="72" />
+            </StackPanel>
+            <TextBlock x:Name="HintText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       FontSize="12" Opacity="0.45" Text="" TextTrimming="CharacterEllipsis" MaxWidth="410" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0b0c" />
+<title>华容镜 · 相机</title>
+<style>
+  :root {
+    --bg: #0b0b0c;
+    --panel: #131315;
+    --line: #26262a;
+    --text: #e8e8ea;
+    --dim: #8a8a90;
+    --ok: #4cbb6c;
+    --warn: #d6a83e;
+    --bad: #c8564c;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  body { display: flex; flex-direction: column; overscroll-behavior: none; }
+
+  header { display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+  .title { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .title small { font-family: var(--mono); font-weight: 400; color: var(--dim); margin-left: 6px; font-size: 11px; }
+  .state { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+  .dot { width: 6px; height: 6px; background: var(--dim); }
+  .dot.on { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+
+  #stage { position: relative; flex: 1 1 auto; background: #000; overflow: hidden; }
+  #preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+  .hud { position: absolute; left: 10px; bottom: 10px; padding: 4px 8px;
+    background: rgba(0,0,0,.66); font-family: var(--mono); font-size: 11px; color: #b9b9c0; }
+  .hud b { color: var(--text); font-weight: 500; }
+
+  footer { flex: 0 0 auto; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); background: var(--panel); }
+  .row { display: flex; gap: 10px; }
+  button { flex: 1 1 auto; height: 46px; border: 1px solid var(--line); background: #1c1c20;
+    color: var(--text); font-size: 15px; font-family: inherit; border-radius: 0; cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease; }
+  button:active { background: #26262c; }
+  button.primary { background: #2a6fd6; border-color: #2a6fd6; }
+  button.primary:active { background: #2560bb; }
+  button:disabled { opacity: .4; }
+  .note { margin-top: 10px; font-size: 12px; color: var(--dim); font-family: var(--mono); line-height: 1.6; }
+  .diag { padding: 9px 14px; font-size: 12px; font-family: var(--mono); line-height: 1.7;
+    color: var(--dim); border-bottom: 1px solid var(--line); white-space: pre-line; }
+  .diag[hidden] { display: none; }
+  .diag.bad { background: #1d1413; color: #e6a49d; border-bottom-color: #3a2320; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">华容镜<small>CAMERA</small></div>
+  <div class="state"><span class="dot" id="dot"></span><span id="stateText">待机</span></div>
+</header>
+
+<div class="diag" id="diag" hidden></div>
+
+<div id="stage">
+  <video id="preview" playsinline muted autoplay></video>
+  <div class="hud"><b id="resText">—</b> · <b id="fpsText">0</b> fps · <span id="sizeText">0 KB/s</span></div>
+</div>
+
+<footer>
+  <div class="row">
+    <button id="startBtn" class="primary">开始推流</button>
+    <button id="stopBtn" disabled>停止</button>
+  </div>
+  <div class="note" id="note">后置摄像头对准盘面，让棋盘外框占满取景框，桌面端才能自动对齐。</div>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const video = $('preview');
+  const dot = $('dot');
+  const stateText = $('stateText');
+  const resText = $('resText');
+  const fpsText = $('fpsText');
+  const sizeText = $('sizeText');
+  const note = $('note');
+  const diagEl = $('diag');
+
+  // 页面一打开就把环境结论摊开：手机上看不到开发者工具，
+  // 只能靠这一行字判断是证书、权限还是浏览器不支持。
+  function showDiag(text, cls) {
+    diagEl.hidden = false;
+    diagEl.className = 'diag' + (cls ? ' ' + cls : '');
+    diagEl.textContent = text;
+  }
+
+  function checkEnvironment() {
+    const issues = [];
+    const secureOrigin = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+    if (!secureOrigin) issues.push('当前地址是 ' + location.protocol + '，浏览器只在 https 下给摄像头权限。');
+    if (!window.isSecureContext) issues.push('浏览器判定这不是安全上下文（isSecureContext=false）。');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      issues.push('这个浏览器没有暴露 navigator.mediaDevices，拿不到摄像头。');
+    }
+
+    return issues;
+  }
+
+  const envIssues = checkEnvironment();
+  if (envIssues.length > 0) {
+    showDiag('摄像头用不了：\n· ' + envIssues.join('\n· ') + '\n如果是证书警告页，先点「高级 → 继续前往」再刷新。', 'bad');
+    $('startBtn').disabled = true;
+  } else {
+    showDiag('https 安全上下文正常 · 摄像头接口就绪 · ' + location.host, '');
+  }
+
+  // 长边 1920、短边 1080，横竖屏自动切换：竖着拍华容道用 1080×1920。
+  // 这个画面直接给直播用，棋盘细节要看得清；横版硬压会把纵向 5 格压扁。
+  const LONG_SIDE = 1920;
+  const SHORT_SIDE = 1080;
+  const TARGET_FPS = 10;
+  // 识别只需要 400×500，720p 给得绰绰有余；直播画面走视频轨，不占这条路
+  const REC_LONG = 1280;
+  const REC_SHORT = 720;
+  const JPEG_QUALITY = 0.7;
+  const CHUNK = 16000;
+  const HEADER = 12;
+  const MAGIC = 0x504A4C52; // 'RLJP' little endian
+  const MAX_BUFFERED = 2 * 1024 * 1024;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = LONG_SIDE;
+  canvas.height = SHORT_SIDE;
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function fitCanvas() {
+    const vw = video.videoWidth || LONG_SIDE;
+    const vh = video.videoHeight || SHORT_SIDE;
+    const portrait = vh > vw;
+    canvas.width = portrait ? REC_SHORT : REC_LONG;
+    canvas.height = portrait ? REC_LONG : REC_SHORT;
+    resText.textContent = canvas.width + '×' + canvas.height;
+  }
+
+  let pc = null;        // 数据连接：传 JPEG 分片，给桌面端识别
+  let dc = null;
+  let videoPc = null;   // 视频连接：直接把摄像头轨道发给桌面播放页，走手机硬件编码
+  let stream = null;
+  let timer = null;
+  let busy = false;
+  let seq = 0;
+  let framesInSecond = 0;
+  let bytesInSecond = 0;
+  let lastStat = performance.now();
+
+  function setState(text, cls) {
+    stateText.textContent = text;
+    dot.className = 'dot' + (cls ? ' ' + cls : '');
+  }
+
+  function waitIceComplete(peer) {
+    return new Promise((resolve) => {
+      if (peer.iceGatheringState === 'complete') return resolve();
+      const done = () => {
+        if (peer.iceGatheringState === 'complete') {
+          peer.removeEventListener('icegatheringstatechange', done);
+          resolve();
+        }
+      };
+      peer.addEventListener('icegatheringstatechange', done);
+      setTimeout(() => {
+        peer.removeEventListener('icegatheringstatechange', done);
+        resolve();
+      }, 2000);
+    });
+  }
+
+  async function connect() {
+    setState('握手中', 'warn');
+    pc = new RTCPeerConnection({ iceServers: [] });
+
+    pc.addEventListener('connectionstatechange', () => {
+      const s = pc.connectionState;
+      if (s === 'connected') setState('已连接', 'on');
+      else if (s === 'disconnected' || s === 'failed' || s === 'closed') {
+        setState('已断开', 'bad');
+        note.textContent = '链路断开。检查手机和电脑是否在同一 Wi-Fi。';
+      }
+    });
+
+    dc = pc.createDataChannel('frames', { ordered: true });
+    dc.binaryType = 'arraybuffer';
+    dc.addEventListener('open', () => {
+      setState('已连接', 'on');
+      pump();
+    });
+    dc.addEventListener('close', () => setState('已断开', 'bad'));
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceComplete(pc);
+
+    const resp = await fetch('/offer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'offer', sdp: pc.localDescription.sdp }),
+    });
+
+    if (!resp.ok) {
+      const detail = await resp.text().catch(() => '');
+      throw new Error('信令失败 ' + resp.status + ' ' + detail);
+    }
+
+    const answer = await resp.json();
+    await pc.setRemoteDescription(answer);
+
+    // 数据通道打通后再拉视频轨：识别走 JPEG，直播走硬件 H.264
+    startVideoTrack().catch(() => {});
+  }
+
+  // 把摄像头原始轨道直接推给桌面播放页。浏览器用手机的视频编码硬件，
+  // 不像 canvas.toBlob 那样把分辨率压到 CPU 能扛的水平。
+  async function startVideoTrack() {
+    if (videoPc || !stream) return;
+
+    const vpc = new RTCPeerConnection({ iceServers: [] });
+    videoPc = vpc;
+
+    stream.getVideoTracks().forEach((track) => vpc.addTransceiver(track, { direction: 'sendonly' }));
+
+    const offer = await vpc.createOffer();
+    await vpc.setLocalDescription(offer);
+    await waitIceComplete(vpc);
+
+    const resp = await fetch('/video-offer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sdp: vpc.localDescription.sdp }),
+    });
+    if (!resp.ok) throw new Error('视频信令失败 ' + resp.status);
+
+    try {
+      const sender = vpc.getSenders()[0];
+      if (sender) {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 4000000;
+        params.encodings[0].maxFramerate = 30;
+        await sender.setParameters(params);
+      }
+    } catch (e) {
+      // 部分浏览器不允许提前设置，忽略即可，交给拥塞控制
+    }
+
+    pollVideoAnswer(vpc).catch(() => {});
+  }
+
+  async function pollVideoAnswer(vpc) {
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 400));
+      if (videoPc !== vpc || vpc.signalingState !== 'have-local-offer') return;
+      try {
+        const r = await fetch('/video-answer', { cache: 'no-store' });
+        if (r.status === 204) continue;
+        const j = await r.json();
+        if (j && j.sdp) {
+          await vpc.setRemoteDescription({ type: 'answer', sdp: j.sdp });
+          return;
+        }
+      } catch (e) {
+        // 播放页可能还没开，继续等
+      }
+    }
+  }
+
+  function sendFrame(blob) {
+    return blob.arrayBuffer().then((buf) => {
+      if (!dc || dc.readyState !== 'open') return;
+      if (dc.bufferedAmount > MAX_BUFFERED) return;
+
+      const total = buf.byteLength;
+      const count = Math.max(1, Math.ceil(total / CHUNK));
+      const mySeq = seq++ >>> 0;
+
+      for (let i = 0; i < count; i++) {
+        const start = i * CHUNK;
+        const end = Math.min(start + CHUNK, total);
+        const packet = new Uint8Array(HEADER + (end - start));
+        const view = new DataView(packet.buffer);
+        view.setUint32(0, MAGIC, true);
+        view.setUint32(4, mySeq, true);
+        view.setUint16(8, i, true);
+        view.setUint16(10, count, true);
+        packet.set(new Uint8Array(buf, start, end - start), HEADER);
+        dc.send(packet);
+      }
+
+      bytesInSecond += total;
+      framesInSecond++;
+    });
+  }
+
+  function pump() {
+    if (busy) return;
+    busy = true;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob((blob) => {
+      busy = false;
+      if (!blob) return;
+      sendFrame(blob).catch(() => {});
+    }, 'image/jpeg', JPEG_QUALITY);
+  }
+
+  function startLoop() {
+    stopLoop();
+    timer = setInterval(pump, Math.round(1000 / TARGET_FPS));
+  }
+
+  function stopLoop() {
+    if (timer) clearInterval(timer);
+    timer = null;
+  }
+
+  function tickStats() {
+    const now = performance.now();
+    const dt = (now - lastStat) / 1000;
+    if (dt >= 1) {
+      fpsText.textContent = Math.round(framesInSecond / dt).toString();
+      sizeText.textContent = Math.round(bytesInSecond / dt / 1024) + ' KB/s';
+      framesInSecond = 0;
+      bytesInSecond = 0;
+      lastStat = now;
+    }
+    requestAnimationFrame(tickStats);
+  }
+
+  const CAMERA_ERRORS = {
+    NotAllowedError: '摄像头权限被拒绝。点地址栏左侧的锁图标，把「摄像头」改成允许，然后刷新。',
+    NotFoundError: '这台设备上没有找到摄像头。',
+    NotReadableError: '摄像头被别的应用占用了，先关掉相机/扫码类应用再试。',
+    OverconstrainedError: '摄像头不支持请求的分辨率，换个浏览器试试。',
+    SecurityError: '浏览器判定页面不安全，拒绝给摄像头权限。',
+    AbortError: '摄像头启动被打断，再点一次。',
+  };
+
+  async function start() {
+    $('startBtn').disabled = true;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setState('失败', 'bad');
+      note.textContent = '这个浏览器没有摄像头接口。用 https 地址打开，或者换 Chrome / Safari。';
+      $('startBtn').disabled = false;
+      return;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: LONG_SIDE },
+          height: { ideal: SHORT_SIDE },
+          frameRate: { ideal: 30, max: 30 },
+        },
+      });
+
+      video.srcObject = stream;
+      await video.play();
+
+      fitCanvas();
+
+      await connect();
+      startLoop();
+      $('stopBtn').disabled = false;
+      note.textContent = '正在推流：' + canvas.width + '×' + canvas.height + ' / 10fps。保持手机不动，桌面端每 0.1 秒识别一次。';
+    } catch (err) {
+      setState('失败', 'bad');
+      const name = err && err.name ? err.name : '';
+      const reason = CAMERA_ERRORS[name] || (err && err.message ? err.message : String(err));
+      note.textContent = name === 'NotAllowedError' ? reason : '打开摄像头失败：' + reason;
+      $('startBtn').disabled = false;
+    }
+  }
+
+  function stop() {
+    stopLoop();
+    if (videoPc) { try { videoPc.close(); } catch (e) {} videoPc = null; }
+    if (dc) { try { dc.close(); } catch (e) {} dc = null; }
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    video.srcObject = null;
+    setState('待机', '');
+    $('startBtn').disabled = false;
+    $('stopBtn').disabled = true;
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('stopBtn').addEventListener('click', stop);
+
+  // 地址后加 ?autostart 就直接开推，省得每次手点（也方便无人值守测试）
+  if (new URLSearchParams(location.search).has('autostart') && envIssues.length === 0) {
+    start();
+  }
+
+  requestAnimationFrame(tickStats);
+})();
+</script>
+</body>
+</html>
