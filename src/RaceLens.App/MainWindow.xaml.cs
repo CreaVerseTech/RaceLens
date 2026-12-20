@@ -909,7 +909,7 @@ public sealed partial class MainWindow : Window
         devRow.Children.Add(socialButtons);
 
         // 仓库：单独一行放在底下
-        var repoButton = AboutRepoButton("creaversetech/racelens", "https://github.com/creaversetech/racelens");
+        var repoButton = AboutRepoButton("CreaverseTech/RaceLens", "https://github.com/CreaverseTech/RaceLens");
         repoButton.Margin = new Thickness(20, 0, 20, 16);
 
         // 所有内容连成同一张卡片，不加分割线
