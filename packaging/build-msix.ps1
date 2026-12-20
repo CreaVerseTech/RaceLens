@@ -1,4 +1,4 @@
-<#
+﻿<#
   构建 RaceLens 的 MSIX / MSIXBUNDLE / MSIXUPLOAD。不需要 Visual Studio。
 
   用法：
@@ -40,9 +40,9 @@ $pfx = Join-Path $pkgDir 'RaceLens.pfx'
 $cer = Join-Path $pkgDir 'RaceLens.cer'
 $pfxPassword = 'racelens'
 if (-not (Test-Path $pfx)) {
-    Write-Host "生成本地签名证书 CN=RaceLens ..."
+    Write-Host "生成本地签名证书 ..."
     $secure = ConvertTo-SecureString -String $pfxPassword -Force -AsPlainText
-    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=RaceLens' -KeyUsage DigitalSignature `
+    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=5790DB0D-F40F-40EE-8BED-E04F4601655A' -KeyUsage DigitalSignature `
         -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddYears(5)
     Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $secure | Out-Null
     Export-Certificate -Cert $cert -FilePath $cer | Out-Null
@@ -80,7 +80,7 @@ if ($LASTEXITCODE -ne 0) { throw "MSIX 签名失败" }
 $stage = Join-Path $art 'bundle-in'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item $msix (Join-Path $stage "RaceLens_${Version}_x64.msix") -Force
+Copy-Item $msix (Join-Path $stage "Creaverse.RaceLens_${Version}_x64.msix") -Force
 $bundle = Join-Path $art "RaceLens_${Version}_x64.msixbundle"
 Remove-Item $bundle -ErrorAction SilentlyContinue
 & $makeappx bundle /d $stage /p $bundle /bv $Version /o | Out-Null
@@ -88,12 +88,11 @@ if ($LASTEXITCODE -ne 0) { throw "makeappx bundle 失败" }
 & $signtool sign /fd SHA256 /f $pfx /p $pfxPassword $bundle | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "bundle 签名失败" }
 
-# ---------- 6. 组 msixupload（Partner Center 要的格式：zip 里放 bundle + 证书）----------
+# ---------- 6. 组 msixupload（Partner Center 只收 zip 里的 msixbundle；带 .cer 会被验证拒绝）----------
 $upIn = Join-Path $art 'upload-in'
 Remove-Item $upIn -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $upIn | Out-Null
-Copy-Item $bundle (Join-Path $upIn "RaceLens.Huarong_${Version}_x64.msixbundle") -Force
-Copy-Item $cer (Join-Path $upIn "RaceLens.Huarong_${Version}_x64.cer") -Force
+Copy-Item $bundle (Join-Path $upIn "Creaverse.RaceLens_${Version}_x64.msixbundle") -Force
 $upload = Join-Path $art "RaceLens_${Version}_x64.msixupload"
 Remove-Item $upload -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $upIn "*") -DestinationPath ($upload + ".zip") -Force

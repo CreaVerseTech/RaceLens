@@ -6,14 +6,14 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="RaceLens.Huarong"
-    Publisher="CN=RaceLens"
+    Name="Creaverse.RaceLens"
+    Publisher="CN=5790DB0D-F40F-40EE-8BED-E04F4601655A"
     Version="1.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>华容镜</DisplayName>
-    <PublisherDisplayName>RaceLens</PublisherDisplayName>
+    <DisplayName>华容镜 RaceLens</DisplayName>
+    <PublisherDisplayName>Creaverse</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -32,7 +32,7 @@
   <Applications>
     <Application Id="App" Executable="RaceLens.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="华容镜"
+        DisplayName="华容镜 RaceLens"
         Description="华容道竞速计时与识别"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
