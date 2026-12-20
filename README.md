@@ -162,9 +162,9 @@ pwsh -File packaging\build-msix.ps1 -Version 1.0.1.0
 | --- | --- |
 | `RaceLens.msix` | 单架构包，本地安装测试用 |
 | `RaceLens_1.0.0.0_x64.msixbundle` | 分发包，含 .cer |
-| `RaceLens_1.0.0.0_x64.msixupload` | 上传到 Microsoft Store 的那种格式 |
+| `RaceLens_1.0.0.0_x64.msixupload` | 上传到 Microsoft Store 的格式（zip 内仅含 `Creaverse.RaceLens_<ver>_x64.msixbundle`，不要放 `.cer`） |
 
-首次运行脚本会自动生成自签名代码签名证书 `packaging\RaceLens.pfx`（密码 `racelens`）并导出 `RaceLens.cer`。装包前本机要先信任这张证书：
+首次运行脚本会自动生成自签名代码签名证书 `packaging\RaceLens.pfx`（密码 `racelens`）并导出 `RaceLens.cer`。包身份已与商店产品对齐为 `Creaverse.RaceLens`（Publisher `CN=5790DB0D-F40F-40EE-8BED-E04F4601655A`），签名证书主题同 Publisher。装包前本机要先信任这张证书：
 
 ```powershell
 # 管理员 PowerShell
@@ -181,7 +181,7 @@ Import-Certificate -FilePath packaging\RaceLens.cer -CertStoreLocation Cert:\Loc
 
 ### 重装要卸载
 
-版本号没变、内容变了会被拒绝（`0x80073CFB` 提供的程序包已安装且禁止重新安装）。先 `Get-AppxPackage RaceLens.Huarong | Remove-AppxPackage` 再装，或者调 `-Version`。
+版本号没变、内容变了会被拒绝（`0x80073CFB` 提供的程序包已安装且禁止重新安装）。先 `Get-AppxPackage Creaverse.RaceLens | Remove-AppxPackage` 再装，或者调 `-Version`。
 
 ## 已知限制
 
